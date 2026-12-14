@@ -210,6 +210,16 @@ public class BoolReference : VariableReference<bool>
     {
         
     }
+    /// <summary>
+    /// Attempts to change the value of this bool to the incoming value.
+    /// Returns whether the bool did change
+    /// </summary>
+    public bool TryChange(bool newValue)
+    {
+        if (Value == newValue) return false;
+        Value = newValue;
+        return true;
+    }
     public void Toggle()
     {
         Value = !Value;
