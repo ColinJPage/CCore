@@ -20,7 +20,7 @@ public class SoundSO : ScriptableObject
     private int lastClipIndex = 0;
     [SerializeField] bool dontRepeatClips = true;
 
-    [SerializeField] CooldownScaledTime cooldown;
+    CooldownScaledTime cooldown = new();
 
     public float minPlayDelay;
     [SerializeField] public bool dontDestroyOnLoad = false;
@@ -34,7 +34,6 @@ public class SoundSO : ScriptableObject
     }
     private void OnEnable()
     {
-        cooldown.SetCooldownTime(minPlayDelay);
         cooldown.Reset();
         cooldown.SetCooldownTime(minPlayDelay);
     }
@@ -43,6 +42,7 @@ public class SoundSO : ScriptableObject
     {
         get
         {
+            if (clips.Length == 0) return null;
             int randomIndex = Random.Range(0, clips.Length);
 
             if (dontRepeatClips && randomIndex == lastClipIndex)
