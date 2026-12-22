@@ -44,7 +44,7 @@ public class DJ : MonoBehaviour
 
 
     private SongPlayer currentSongPlayer;
-    private SongSO currentSong;
+    public SongSO currentSong { get; private set; }
     private float songVolume = 1f;
 
 

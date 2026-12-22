@@ -15,6 +15,7 @@ public class VariableReference<T> : ISerializationCallbackReceiver, IVariableAcc
 
     [SerializeField] private IVariableSO<T> variable;
     private IVariableSO<T> prevVariable;
+    T lastSerializedValue;
 
     private event Action<T> ChangeEvent;
     private event Action ChangeEventNullParam;
@@ -78,6 +79,18 @@ public class VariableReference<T> : ISerializationCallbackReceiver, IVariableAcc
         }
     }
 
+    public bool Equals(T x, T y)
+    {
+        // 1. Safe Unity Object Null & Lifecycle Check
+        if (x is UnityEngine.Object unityX && y is UnityEngine.Object unityY)
+        {
+            return unityX == unityY; // Correctly uses Unity's custom == operator
+        }
+
+        // 2. Fallback for standard C# types (ints, strings, structs, etc.)
+        return EqualityComparer<T>.Default.Equals(x, y);
+    }
+
     void OnValidate()
     {
         if (prevVariable != variable)
@@ -86,7 +99,11 @@ public class VariableReference<T> : ISerializationCallbackReceiver, IVariableAcc
         }
         if (useConstant)
         {
-            InvokeChangeEvent(Value);
+            if(!Equals(Value, lastSerializedValue))
+            {
+                InvokeChangeEvent(Value);
+                lastSerializedValue = Value;
+            }
         }
     }
 
@@ -142,6 +159,10 @@ public class VariableReference<T> : ISerializationCallbackReceiver, IVariableAcc
 [System.Serializable]
 public class FloatReference : VariableReference<float>
 {
+    public FloatReference(float initialValue) : base(true)
+    {
+        Value = initialValue;
+    }
     public FloatReference(bool useConstant = true, float initialValue = 0f) : base(useConstant)
     {
         Value = initialValue;
@@ -161,7 +182,26 @@ public class DoubleReference : VariableReference<double>
 [System.Serializable]
 public class IntReference : VariableReference<int>
 {
+    public IntReference()
+    {
 
+    }
+    public IntReference(int startingValue) : this()
+    {
+        useConstant = true;
+        Value = startingValue;
+    }
+    // Operations mutate
+    //public static IntReference operator +(IntReference a, int b)
+    //{
+    //    a.Value += b;
+    //    return a;
+    //}
+    //public static IntReference operator -(IntReference a, int b)
+    //{
+    //    a.Value -= b;
+    //    return a;
+    //}
 }
 [System.Serializable]
 public class BoolReference : VariableReference<bool>
@@ -169,6 +209,16 @@ public class BoolReference : VariableReference<bool>
     public BoolReference(bool _useConstant = false) : base(_useConstant)
     {
         
+    }
+    /// <summary>
+    /// Attempts to change the value of this bool to the incoming value.
+    /// Returns whether the bool did change
+    /// </summary>
+    public bool TryChange(bool newValue)
+    {
+        if (Value == newValue) return false;
+        Value = newValue;
+        return true;
     }
     public void Toggle()
     {
@@ -178,7 +228,7 @@ public class BoolReference : VariableReference<bool>
 [System.Serializable]
 public class GameObjectReference : VariableReference<GameObject>
 {
-
+    public GameObjectReference(bool useConstant = false) : base(useConstant){}
 }
 [System.Serializable]
 public class AnimationCurveReference : VariableReference<AnimationCurve> { }

@@ -10,23 +10,25 @@ public static class Extensions
 {
     public static void DestroyChildren(this Transform transform)
     {
-        for (int c = transform.childCount - 1; c >= 0; --c)
-        {
-            var go = transform.GetChild(c).gameObject;
-
+        transform?.GetChildren().ForEach(child => child?.gameObject.DestroySafe());
+    }
+    /// <summary>
+    /// Can be called to destroy a GameObject at edit-time, run-time, or in a build
+    /// </summary>
+    /// <param name="go"></param>
+    public static void DestroySafe(this GameObject go)
+    {
 #if UNITY_EDITOR
-            if (!Application.isPlaying)
+        if (!Application.isPlaying)
+        {
+            UnityEditor.EditorApplication.delayCall += () =>
             {
-                UnityEditor.EditorApplication.delayCall += () =>
-                {
-                    Object.DestroyImmediate(go);
-                };
-                continue;
-            }
-#endif
-            Object.Destroy(go);
-
+                Object.DestroyImmediate(go);
+            };
+            return;
         }
+#endif
+        Object.Destroy(go);
     }
 
     public static List<Transform> GetChildren(this Transform transform)
@@ -37,6 +39,15 @@ public static class Extensions
             children.Add(transform.GetChild(i));
         }
         return children;
+    }
+
+    public static T ReturnOrFindComponent<T>(this MonoBehaviour mb, ref T component, System.Func<T> finder)
+    {
+        if (component == null || component.Equals(null))
+        {
+            return component = finder();
+        }
+        return component;
     }
 
     public static GameObject InstantiatePrefab(GameObject prefab, Vector3 position, Quaternion rotation, Transform parent)
@@ -67,19 +78,29 @@ public static class Extensions
         axis[collider.direction] = (collider.height - 2f * collider.radius) * 0.5f;
         return Physics.OverlapCapsule(center + axis, center - axis, collider.radius);
     }
-    public static void Invoke(this MonoBehaviour mb, System.Action f, float delay)
+    public static void Invoke(this MonoBehaviour mb, System.Action f, float delay, bool useUnscaled = false)
     {
-        mb.StartCoroutine(InvokeRoutine(f, delay));
+        mb.StartCoroutine(InvokeRoutine(f, delay, useUnscaled));
     }
 
-    private static IEnumerator InvokeRoutine(System.Action f, float delay)
+    private static IEnumerator InvokeRoutine(System.Action f, float delay, bool useUnscaled = false)
     {
-        yield return new WaitForSeconds(delay);
+        if (useUnscaled)
+        {
+            yield return new WaitForSecondsRealtimeCustom(delay);
+        }
+        else
+        {
+            yield return new WaitForSeconds(delay);
+        }
         f();
     }
     public static T GetRandom<T>(this IEnumerable<T> collection)
     {
-        var c = collection.ToArray();
+        return collection.ToArray().GetRandom();
+    }
+    public static T GetRandom<T>(this T[] c)
+    {
         if (c.Length <= 0) return default(T);
         return c[Random.Range(0, c.Length)];
     }
@@ -102,6 +123,57 @@ public static class Extensions
         return result;
     }
     /// <summary>
+    /// Randomly picks out a couple unique items from a collection of items according to each item's weight.
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="sourceList">The collection to choose from</param>
+    /// <param name="pickCount">How many items to try to draw. May return fewer items if there aren't enough</param>
+    /// <param name="GetWeight">A function that returns the weight for any given item</param>
+    /// <returns>A list of unique items</returns>
+    public static ICollection<T> GetNRandomWeighted<T>(this IEnumerable<T> sourceList, int pickCount, System.Func<T, float> GetWeight)
+    {
+        pickCount = Mathf.Min(pickCount, sourceList.Count());
+        var picks = new List<T>();
+        var itemsLeft = new List<T>(sourceList);
+        float totalWeight = itemsLeft.Sum(item => Mathf.Max(0f, GetWeight(item)));
+
+        for (int i = 0; i < pickCount; ++i)
+        {
+            T toAdd = itemsLeft.GetRandom(); // initialize to something that won't be used
+            float randomWeight = Random.Range(0f, totalWeight);
+            foreach (var item in itemsLeft)
+            {
+                var weight = Mathf.Max(0f, GetWeight(item));
+                if (randomWeight < weight)
+                {
+                    toAdd = item;
+                    totalWeight -= weight;
+                    break;
+                }
+                randomWeight -= weight;
+            }
+
+            itemsLeft.Remove(toAdd);
+            picks.Add(toAdd);
+        }
+        return picks;
+    }
+    public static T MinElementOrDefault<T>(this IEnumerable<T> collection, System.Func<T, float> selector)
+    {
+        if (collection.IsEmpty()) return default(T);
+        return collection.Aggregate((min, x) => (selector(x) < selector(min) ? x : min));
+    }
+    public static T MaxElementOrDefault<T>(this IEnumerable<T> collection, System.Func<T, float> selector)
+    {
+        if (collection.IsEmpty()) return default(T);
+        return collection.Aggregate((min, x) => (selector(x) > selector(min) ? x : min));
+    }
+    public static IEnumerable<T> TiedMaxElements<T>(this IEnumerable<T> collection, System.Func<T, float> selector)
+    {
+        var max = collection.Max(selector);
+        return collection.Where(e => selector(e) == max);
+    }
+    /// <summary>
     /// Modify the float array so that the sum of elements is 1
     /// </summary>
     public static void Normalize(this float[] array)
@@ -122,6 +194,13 @@ public static class Extensions
         b = newVal;
         return false;
     }
+    /// <summary>
+    /// Tries to set the bool and returns whether it changed state
+    /// </summary>
+    public static bool TryChange(this ref bool b, bool newVal)
+    {
+        return !b.TrySet(newVal);
+    }
     public static int EvaluateRoundedInt(this ParticleSystem.MinMaxCurve curve, float time)
     {
         return Mathf.RoundToInt(curve.Evaluate(time, Random.Range(0f,1f)));
@@ -135,5 +214,48 @@ public static class Extensions
         var fields = type.GetFields();
         foreach (var field in fields) field.SetValue(copy, field.GetValue(original));
         return copy as T;
+    }
+    public static bool Contains(this LayerMask mask, int layer)
+    {
+        return (mask & (1 << layer)) != 0;
+    }
+
+    public static bool IsEmpty<T>(this IEnumerable<T> source)
+    {
+        if (source == null) return true;
+        var enumerator = source.GetEnumerator();
+        return !enumerator.MoveNext();
+    }
+    public static void ForEach<T>(this IEnumerable<T> source, System.Action<T> action)
+    {
+        foreach (var item in source)
+            action(item);
+    }
+    public static void ForEachBackward<T>(this IEnumerable<T> e, System.Action<T> a)
+    {
+        for(int i = e.Count()-1; i >= 0; --i)
+        {
+            a(e.ElementAt(i));
+        }
+    }
+    public static bool ValidateIndex<T>(this IReadOnlyCollection<T> c, int index)
+    {
+        var count = c?.Count ?? 0;
+        return count > 0 && index >= 0 && index < count;
+    }
+    // We must use a UnityEngine.Object type so that we can correctly nullcheck if it has been destroyed
+    public static void ClearNullValues<K, V>(this Dictionary<K, V> dict) where V : UnityEngine.Object
+    {
+        dict.Keys.Where(k =>
+        {
+            return dict[k] == null;
+        }).ToArray().ForEach(k => dict.Remove(k));
+    }
+
+    public static void Swap<T>(ref T a, ref T b)
+    {
+        var dummy = a;
+        a = b;
+        b = dummy;
     }
 }

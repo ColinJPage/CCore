@@ -1,12 +1,14 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Linq;
 
 [System.Serializable]
 public class ModVariable<Data, TModifier> : ModVariable<Data, TModifier, bool> where TModifier : Modifier<Data, bool> { } // Mode defaults to bool
 
 [System.Serializable]
-public class ModVariable<Data, TModifier, Mode> : EventBroadcaster<Data>
+public class ModVariable<Data, TModifier, Mode> : IVariableAccess<Data>
     where TModifier : Modifier<Data, Mode>
 {
     //class Modifier : NewModifier<T, Mode, Data> { }
@@ -17,7 +19,7 @@ public class ModVariable<Data, TModifier, Mode> : EventBroadcaster<Data>
     //List<NewModifier<T, Mode, Data>> modifiers;
     //List<int> intList;
 
-    public Event<Data> OnChangeEvent = new Event<Data>();
+    private Event<Data> OnChangeEvent = new Event<Data>();
 
     public void AddModifier(TModifier modifier)
     {
@@ -38,6 +40,10 @@ public class ModVariable<Data, TModifier, Mode> : EventBroadcaster<Data>
     }
     void OnChange()
     {
+        //unstable sort
+        //modifiers.Sort((a, b) => a.Priority.CompareTo(b.Priority));
+        //stable sort
+        modifiers = modifiers.OrderBy(m => m.Priority).ToList();
         OnChangeEvent.Trigger(GetValue());
     }
 
@@ -56,14 +62,14 @@ public class ModVariable<Data, TModifier, Mode> : EventBroadcaster<Data>
         return CalculateValue(mode);
     }
 
-    protected Data CalculateValue(Mode mode)
+    protected virtual Data CalculateValue(Mode mode)
     {
         PruneModifiers();
         Data value = BaseValue();
         for (int i = 0; i < modifiers.Count; i++)
         {
-            if (modifiers[i].skip) continue;
-            value = modifiers[i].Modify(ref value, in mode);
+            if (modifiers[i]?.skip ?? true) continue;
+            modifiers[i].Modify(ref value, in mode);
         }
         return value;
     }
@@ -85,5 +91,21 @@ public class ModVariable<Data, TModifier, Mode> : EventBroadcaster<Data>
     protected Mode DefaultMode()
     {
         return default(Mode);
+    }
+    public void Subscribe(Action a)
+    {
+        OnChangeEvent.Subscribe(a);
+    }
+    public void Unsubscribe(Action a)
+    {
+        OnChangeEvent.Unsubscribe(a);
+    }
+    public void Subscribe(Action<Data> a)
+    {
+        OnChangeEvent.Subscribe(a);
+    }
+    public void Unsubscribe(Action<Data> a)
+    {
+        OnChangeEvent.Unsubscribe(a);
     }
 }

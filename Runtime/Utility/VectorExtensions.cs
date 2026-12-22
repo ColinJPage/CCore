@@ -32,7 +32,15 @@ public static class VectorExtensions
     {
         return Mathf.Lerp(v2.x, v2.y, t);
     }
+    public static float Lerp(this Vector2Int v2, float t)
+    {
+        return Mathf.Lerp(v2.x, v2.y, t);
+    }
     public static float InverseLerp(this Vector2 v2, float value)
+    {
+        return Mathf.InverseLerp(v2.x, v2.y, value);
+    }
+    public static float InverseLerp(this Vector2Int v2, float value)
     {
         return Mathf.InverseLerp(v2.x, v2.y, value);
     }
@@ -47,5 +55,17 @@ public static class VectorExtensions
     public static bool IsWithin(this Vector2 v2, float value)
     {
         return v2.x <= value && value <= v2.y;
+    }
+    /// <summary>
+    /// Returns a copy of this vector that is at least as large as the passed vector in that direction
+    /// </summary>
+    public static Vector3 SetMinimumMagnitudeTowards(this Vector3 velocity, Vector3 minimum)
+    {
+        var alignedVelocity = Vector3.Project(velocity, minimum);
+
+        var changeToReachMinimum = minimum - alignedVelocity;
+        if (Vector3.Dot(changeToReachMinimum, minimum) < 0f) return velocity; // already over the minimum
+
+        return velocity + changeToReachMinimum;
     }
 }

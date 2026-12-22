@@ -53,6 +53,10 @@ public class SoundLooper : MonoBehaviour
         if (loopEnabled == enable) return;
         Enable(enable);
     }
+    public void SetVolume(float volume)
+    {
+        this.volume = volume;
+    }
     private void Enable(bool enable)
     {
         loopEnabled = enable;
@@ -95,7 +99,7 @@ public class SoundLooper : MonoBehaviour
             StartCoroutine(LoopingSource(source));
             // here I set it to "affected by the time scale"
             float clipLength = source.clip.length;
-            yield return new WaitForSecondsRealtime(sound.minPlayDelay);
+            yield return new WaitForSecondsRealtimeCustom(sound.minPlayDelay);
             float t = 0f;
             float pitch = 1f;
             float a = 1f / (clipLength * soundLoop.startStagger);
@@ -105,7 +109,7 @@ public class SoundLooper : MonoBehaviour
                 {
                     pitch = source.pitch;
                 }
-                t += Time.unscaledDeltaTime*pitch*a;
+                t += TimescaleKeeper.unscaledDeltaTime*pitch*a;
                 if (t >= 1f) break;
                 yield return null;
             }
@@ -120,8 +124,8 @@ public class SoundLooper : MonoBehaviour
         float pitchOffset = source.pitch - 1f;
         while (progress < 1f && source != null)
         {
-            //progress = Mathf.Min(1f, progress + Time.unscaledDeltaTime / duration);
-            progress = Mathf.Min(1f, progress + Time.unscaledDeltaTime / (duration * pitch));
+            //progress = Mathf.Min(1f, progress + TimescaleKeeper.unscaledDeltaTime / duration);
+            progress = Mathf.Min(1f, progress + TimescaleKeeper.unscaledDeltaTime / (duration * pitch));
             source.volume = sound.Volume * TotalVolume * soundLoop.volumeCurve.Evaluate(progress);
             source.pitch = pitch + pitchOffset;
             yield return null;

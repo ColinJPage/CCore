@@ -53,7 +53,8 @@ public class SoundManager : MonoBehaviour
     /*!Creates the necessary AudioSource object from the SO's information, parents it to the SoundManager, and returns.*/
     public static AudioSource GenerateSource(SoundSO sound)
     {
-        if (!sound) return null;
+        var pickedClip = sound?.Clip;
+        if (pickedClip == null) return null;
         GameObject soundOb;
         AudioSource source;
         MakeSoundObject(out soundOb, out source);
@@ -67,7 +68,7 @@ public class SoundManager : MonoBehaviour
         {
             soundOb.transform.SetParent(sm.transform);//Sets parent to the SoundManager
         }
-        source.clip = sound.Clip;//Gets random clip from SO
+        source.clip = pickedClip;
         source.volume = sound.Volume;//Gets volume from SO
         source.pitch = Random.Range(sound.pitchRange.x, sound.pitchRange.y);//Gets random pitch from pitchrange
         source.spatialBlend = sound.spatialBlend;//gets spatialBlend from SO
@@ -85,7 +86,7 @@ public class SoundManager : MonoBehaviour
     }
     private static IEnumerator destroyIn(AudioSource source, float time)
     {
-        yield return new WaitForSecondsRealtime(time);
+        yield return new WaitForSecondsRealtimeCustom(time);
         if (source != null)
         {
             source.Stop();

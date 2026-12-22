@@ -9,7 +9,7 @@ using DG.Tweening;
 public class TimescaleKeeper : MonoBehaviour
 {
     public BoolReference isPaused;
-    public FloatModVariable timeScale = new FloatModVariable(1f);
+    public static FloatModVariable timeScale = new FloatModVariable(1f);
 
     private FloatMultiplier pausedModifier = new FloatMultiplier(1f);
 
@@ -17,6 +17,20 @@ public class TimescaleKeeper : MonoBehaviour
     public static bool IsPaused => instance ? instance.isPaused.Value : false;
 
     public static TimescaleKeeper instance;
+    /// <summary>
+    /// This unscaled delta time should behave as expected while recording
+    /// </summary>
+    public static float unscaledDeltaTime
+    {
+        get
+        {
+#if UNITY_EDITOR
+            return Time.captureFramerate > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+#else
+            return Time.unscaledDeltaTime;
+#endif
+        }
+    }
     private void Awake()
     {
         instance = this;
@@ -70,9 +84,9 @@ public class TimescaleKeeper : MonoBehaviour
     public static void ScaleTimeFor(float scale, float realTimeDuration)
     {
         var mod = new FloatMultiplier(scale);
-        TimescaleKeeper.instance.timeScale.AddModifier(mod);
+        timeScale.AddModifier(mod);
         var s = DOTween.Sequence().SetUpdate(true);
         s.AppendInterval(realTimeDuration);
-        s.AppendCallback(() => { TimescaleKeeper.instance.timeScale.RemoveModifier(mod); });
+        s.AppendCallback(() => { timeScale.RemoveModifier(mod); });
     }
 }

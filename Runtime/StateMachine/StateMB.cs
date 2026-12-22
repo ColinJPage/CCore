@@ -9,13 +9,17 @@ public abstract class StateMB<SM, S> : MonoBehaviour, IState<SM, S>
     protected SM stateMachine;
 
     public SM StateMachine { 
-        get => stateMachine; 
+        get => this.ReturnOrFindComponent(ref stateMachine, FindStateMachine); 
         set => stateMachine = value; 
     }
 
     protected virtual void Awake()
     {
-        StateMachine = GetComponentInParent<SM>();
+        StateMachine = FindStateMachine();
+    }
+    protected virtual SM FindStateMachine()
+    {
+        return GetComponentInParent<SM>();
     }
 
     protected virtual void OnDisable() { }
@@ -30,4 +34,5 @@ public abstract class StateMB<SM, S> : MonoBehaviour, IState<SM, S>
         ((IState<SM, S>)this).SetStateInternal(state);
     }
     public virtual void FixedUpdateState() { }
+    public virtual void UpdateState() { }
 }
